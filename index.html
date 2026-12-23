@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MSSM Grapher</title>
+<meta name="claude:search" content="An interactive graphing calculator for 3D surfaces, slope fields, implicit curves, polar graphs and 3D phase space. Type a function or use the built-in math keypad, then drag, pinch and tap the graph. White graph paper with an ultramarine control panel. Also known as a function plotter, grapher or differential equation visualizer.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Grapher">
+<style>
+:root{color-scheme:light;--paper:#fff;--ink:#14172b;--soft:#5b6076;--minor:#eef0f8;--major:#d3d8ec;--axis:#6b7191;--curve:#2039c9;--path:#e23d16;--dock:#2039c9;--key:#3a52dc;--key2:#1a30ae;--line:#5468e4}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--paper:#121318;--ink:#f1f2f8;--soft:#a5a9bd;--minor:#1b1d25;--major:#2c2f3c;--axis:#80859c;--curve:#93a4ff;--path:#ff8a68;--dock:#1b2870;--key:#2c3b91;--key2:#141e58;--line:#43529f}}
+:root[data-theme=dark]{color-scheme:dark;--paper:#121318;--ink:#f1f2f8;--soft:#a5a9bd;--minor:#1b1d25;--major:#2c2f3c;--axis:#80859c;--curve:#93a4ff;--path:#ff8a68;--dock:#1b2870;--key:#2c3b91;--key2:#141e58;--line:#43529f}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{background:var(--dock);color:#fff;font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+.math{font-family:"STIX Two Text","STIXGeneral","Cambria Math",Georgia,serif}
+
+/* iPhone first: graph above, dock below */
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+#stage{position:relative;flex:1;min-height:120px;background:var(--paper);color:var(--ink);overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#stage:focus-visible{outline-offset:-3px}
+#top{position:absolute;inset:0 0 auto;padding:calc(8px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left));display:flex;align-items:center;justify-content:space-between;gap:12px;pointer-events:none}
+h1{font-size:17px;line-height:1.15;margin:0;font-weight:700;letter-spacing:-.01em}
+.by{font-size:13px;margin:0;color:var(--soft)}
+#top .brand,#cap span{background:color-mix(in srgb,var(--paper) 82%,transparent);border-radius:8px;box-shadow:0 0 0 4px color-mix(in srgb,var(--paper) 82%,transparent)}
+#reset{pointer-events:auto;min-height:44px;padding:0 16px;border-radius:22px;background:var(--ink);color:var(--paper);font-size:15px;font-weight:600}
+#cap{position:absolute;left:16px;right:16px;bottom:12px;font-size:13px;color:var(--soft);display:flex;justify-content:space-between;align-items:end;gap:12px;pointer-events:none}
+#cap b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+#ramp{display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
+#ramp i{width:76px;height:8px;border-radius:4px;background:linear-gradient(90deg,#2b3fd0,#38a3dc,#ffd95a,#f0522b)}
+
+#dock{background:var(--dock);display:flex;flex-direction:column;flex:none;max-height:60%;padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#desk{display:none}
+#grab{height:20px;width:100%;flex:none;display:grid;place-items:center;touch-action:none}
+#grab::before{content:"";width:38px;height:5px;border-radius:3px;background:var(--line)}
+#entry{padding:0 12px;flex:none}
+#bar{display:flex;gap:8px}
+#box{flex:1;display:flex;align-items:center;background:var(--paper);color:var(--ink);border-radius:12px;padding-left:12px;min-height:50px}
+#box:focus-within{box-shadow:0 0 0 3px #ffd23f}
+#pre{font-size:19px;white-space:nowrap;color:var(--curve)}
+#expr{flex:1;width:100%;border:0;background:none;color:inherit;font-size:20px;padding:10px 12px 10px 7px;outline:0;align-self:stretch}
+#more{flex:none;min-width:76px;padding:0 12px;border-radius:12px;background:var(--key);font-size:15px;font-weight:600}
+#more.on{background:#ffd23f;color:#14172b}
+#err{margin:6px 2px 0;font-size:14px;color:#ffe28a}
+#err:empty{display:none}
+#ex{display:flex;gap:8px;overflow-x:auto;padding:10px 12px;flex:none;scrollbar-width:none}
+#ex::-webkit-scrollbar,#fn::-webkit-scrollbar{display:none}
+#ex button{flex:none;min-height:44px;padding:0 15px;border-radius:22px;background:var(--key2);font-size:15px}
+#ex button[aria-pressed=true]{background:#fff;color:#14172b}
+#opts{overflow-y:auto;overscroll-behavior:contain;padding:4px 12px 14px;-webkit-overflow-scrolling:touch}
+#opts h2{font-size:15px;font-weight:600;margin:14px 0 7px}
+.seg{display:flex;background:var(--key2);border-radius:12px;padding:3px}
+.seg button{flex:1;min-height:42px;border-radius:9px;font-size:15px}
+.seg button[aria-pressed=true]{background:#fff;color:#14172b;font-weight:600}
+.pair{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.range{display:grid;grid-template-columns:28px minmax(0,1fr) 24px minmax(0,1fr);align-items:center;gap:8px;margin-bottom:8px}
+.range .math,.cell .math{font-size:19px;font-style:italic}
+.range small{text-align:center;font-size:14px}
+.cell{display:flex;align-items:center;gap:7px}
+#opts input[type=text]{width:100%;min-height:44px;border:0;border-radius:10px;background:var(--paper);color:var(--ink);font-size:17px;padding:0 10px;outline:0}
+#opts input[type=text]:focus{box-shadow:0 0 0 3px #ffd23f}
+#opts input.bad{box-shadow:0 0 0 3px var(--path)}
+.sw{display:flex;align-items:center;justify-content:space-between;min-height:48px;margin-top:8px;font-size:15px}
+.sw input{appearance:none;-webkit-appearance:none;width:52px;height:32px;border-radius:16px;background:var(--key2);position:relative;margin:0;flex:none;cursor:pointer}
+.sw input::before{content:"";position:absolute;width:26px;height:26px;border-radius:50%;background:#fff;top:3px;left:3px;transition:transform .15s}
+.sw input:checked{background:#ffd23f}.sw input:checked::before{transform:translateX(20px)}
+#opts p{font-size:14px;line-height:1.5;margin:12px 0 0;color:#e4e8ff}
+#tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:4px 6px;flex:none;order:9;border-top:1px solid var(--line)}
+#tabs button{display:grid;justify-items:center;gap:2px;padding:5px 0 4px;border-radius:10px;font-size:13px;color:#d5dbff;min-height:50px}
+#tabs svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#tabs button[aria-pressed=true]{color:#ffd23f;font-weight:600}
+
+#pad{padding:8px 6px 8px;flex:none;order:8}
+#fn{display:flex;gap:6px;overflow-x:auto;margin-bottom:6px;scrollbar-width:none}
+#fn button{flex:none;min-width:54px;padding:0 10px}
+#keys{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+#pad button{min-height:44px;border-radius:9px;background:var(--key2);font-size:18px}
+#pad button.n{background:#fff;color:#14172b;font-size:21px}
+#pad button.v{background:#ffd23f;color:#14172b;font-size:21px;font-style:italic}
+#pad button:active{opacity:.6}
+#pad button:disabled{opacity:.28}
+.typing #tabs,.typing #ex,.typing #grab{display:none}
+.typing #entry{padding-top:12px}
+.typing.formula #opts{display:none}
+.typing #dock{max-height:78%}
+.typing:not(.formula) #opts{max-height:22vh}
+
+/* Computer, iPad and iPhone sideways: panel beside the graph */
+@media(min-width:760px),(orientation:landscape) and (min-width:560px){
+ #app{flex-direction:row-reverse}
+ #dock{width:clamp(290px,31vw,380px);max-height:none!important;height:100%;padding-top:env(safe-area-inset-top);padding-right:0}
+ #stage{min-height:0}
+ #grab{display:none}
+ #tabs{order:0;border:0;padding:12px 12px 8px}
+ #entry{padding:6px 16px 0}
+ #ex{flex-wrap:wrap;padding:12px 16px 6px;overflow:visible}
+ #ex button{min-height:38px;padding:0 13px}
+ #opts,.typing:not(.formula) #opts{display:block!important;flex:1;max-height:none;padding:4px 16px 20px}
+ #more{display:none}.typing #more{display:block}
+ .typing.formula #opts{display:none!important}
+ .typing #ex{display:none}
+}
+@media(min-width:760px) and (min-height:560px){
+ #desk{display:block;padding:24px 20px 6px}
+ #desk h1{font-size:32px;line-height:1.05}
+ #desk .by{color:#d5dbff;font-size:15px;margin-top:6px}
+ #top .brand{visibility:hidden}
+}
+@media(max-height:480px){#pad button{min-height:36px}#fn{margin-bottom:5px}#keys{gap:5px}.by{display:none}}
+@media(hover:hover){#ex button:hover,#more:hover{filter:brightness(1.12)}#tabs button:hover{color:#fff}#tabs button[aria-pressed=true]:hover{color:#ffd23f}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main id="app">
+<section id="stage" tabindex="0" role="application" aria-label="Graph. Drag or use the arrow keys to move, plus and minus to zoom.">
+ <canvas id="flat"></canvas><canvas id="solid"></canvas>
+ <div id="top"><div class="brand"><h1>MSSM Grapher</h1><p class="by">by Mr. Hu with Codex</p></div><button id="reset">Reset view</button></div>
+ <div id="cap"><span id="say"></span><span id="ramp"><b id="lo"></b><i></i><b id="hi"></b></span></div>
+</section>
+<section id="dock" aria-label="Controls">
+ <header id="desk"><h1>MSSM Grapher</h1><p class="by">by Mr. Hu with Codex</p></header>
+ <button id="grab" aria-label="Show or hide options"></button>
+ <nav id="tabs" aria-label="Plot type"></nav>
+ <div id="entry"><div id="bar"><label id="box"><span id="pre" class="math"></span><input id="expr" class="math" type="text" aria-label="Function" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"></label><button id="more" aria-expanded="false">Options</button></div><p id="err" role="status"></p></div>
+ <div id="ex" aria-label="Examples"></div>
+ <div id="opts" hidden></div>
+ <div id="pad" hidden><div id="fn"></div><div id="keys"></div></div>
+</section>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id),app=$('app'),stage=$('stage'),flat=$('flat'),solid=$('solid'),expr=$('expr'),c=flat.getContext('2d');
+const esc=s=>String(s).replace(/[&<>"']/g,m=>'&#'+m.charCodeAt(0)+';');
+
+/* ---------- Expression parser (no eval) ---------- */
+const FN={sin:1,cos:1,tan:1,asin:1,acos:1,atan:1,atan2:2,sqrt:1,abs:1,exp:1,ln:1,log:1,log10:1,min:0,max:0,floor:1,ceil:1,round:1,sign:1,sinh:1,cosh:1,tanh:1};
+const tidy=s=>s.toLowerCase().replace(/\*\*/g,'^').replace(/[−–—]/g,'-').replace(/[×·]/g,'*').replace(/÷/g,'/').replace(/²/g,'^2').replace(/³/g,'^3').replace(/√/g,'sqrt').replace(/ϕ/g,'φ').replace(/theta/g,'θ').replace(/phi/g,'φ').replace(/rho/g,'ρ').replace(/pi/g,'π').replace(/y\s*['′’]/g,'v');
+function compile(src,vars=[],equation=false){
+ let s=tidy(src);
+ if(s.includes('=')){
+  const p=s.split('=');if(p.length>2||!p[1].trim())throw Error('Finish the part after the = sign.');
+  s=equation?`(${p[0]})-(${p[1]})`:p[1];
+ }
+ if(!s.trim())throw Error(equation?'Type an equation.':'Type a function.');
+ const names=[...Object.keys(FN),...vars,'e','π'].sort((a,b)=>b.length-a.length),t=[];
+ for(let i=0;i<s.length;){
+  if(/\s/.test(s[i])){i++;continue}
+  const n=/^(\d+\.?\d*|\.\d+)/.exec(s.slice(i));
+  if(n){if(t.length&&t.at(-1).k==='name')throw Error(`Use ^ for powers or * to multiply before ${n[0]}.`);t.push({k:'num',v:+n[0]});i+=n[0].length;continue}
+  const w=names.find(x=>s.startsWith(x,i));
+  if(w){t.push({k:FN[w]!==undefined?'fn':'name',v:w});i+=w.length;continue}
+  if('+-*/%^(),|'.includes(s[i])){t.push({k:s[i]});i++;continue}
+  const bad=/^[\p{L}_]+/u.exec(s.slice(i));
+  throw Error(`“${bad?bad[0]:s[i]}” isn’t available here.`+(vars.length?` Use ${vars.join(', ')}.`:' Use a number.'));
+ }
+ let i=0,bars=0;const at=k=>t[i]&&t[i].k===k,eat=(k,m)=>{if(!at(k))throw Error(m);i++};
+ function sum(){let a=prod();while(at('+')||at('-')){const add=t[i++].k==='+',l=a,r=prod();a=add?q=>l(q)+r(q):q=>l(q)-r(q)}return a}
+ const starts=()=>t[i]&&(['num','name','fn','('].includes(t[i].k)||(at('|')&&!bars));
+ function prod(){let a=unary();for(;;){const l=a;if(at('*')){i++;const r=unary();a=q=>l(q)*r(q)}else if(at('/')){i++;const r=unary();a=q=>l(q)/r(q)}else if(at('%')){i++;const r=unary();a=q=>l(q)%r(q)}else if(starts()){const r=power();a=q=>l(q)*r(q)}else return a}}
+ function unary(){if(at('-')){i++;const a=unary();return q=>-a(q)}if(at('+')){i++;return unary()}return power()}
+ function power(){const b=atom();if(!at('^'))return b;i++;const p=unary();return q=>Math.pow(b(q),p(q))}
+ function atom(){
+  const o=t[i++];if(!o)throw Error('Keep going: something is missing at the end.');
+  if(o.k==='num')return()=>o.v;
+  if(o.k==='name'){if(o.v==='π')return()=>Math.PI;if(o.v==='e'&&!vars.includes('e'))return()=>Math.E;const n=vars.indexOf(o.v);return q=>q[n]}
+  if(o.k==='('){const old=bars;bars=0;const a=sum();bars=old;eat(')','A closing ) is missing.');return a}
+  if(o.k==='|'){bars++;const a=sum();bars--;eat('|','A closing | is missing.');return q=>Math.abs(a(q))}
+  if(o.k==='fn'){
+   let pow=null;if(at('^')){i++;pow=at('-')?(i++,x=>-x)(t[i++]?.v):t[i++]?.v;if(!Number.isFinite(pow))throw Error(`Write (${o.v}(…))^n for this power.`);if(pow<0)throw Error(`Write arc${o.v} as a${o.v}(…), or 1/${o.v}(…).`)}
+   eat('(',`Put parentheses after ${o.v}, like ${o.v}(${vars[0]||2}).`);
+   const old=bars;bars=0;const a=[sum()];while(at(',')){i++;a.push(sum())}bars=old;eat(')',`A closing ) is missing after ${o.v}.`);
+   if(FN[o.v]&&a.length!==FN[o.v])throw Error(`${o.v} takes ${FN[o.v]} value${FN[o.v]>1?'s':''}.`);
+   const f=o.v==='ln'?Math.log:o.v==='log'?Math.log10:Math[o.v],[x,y]=a,g=a.length===1?q=>f(x(q)):a.length===2?q=>f(x(q),y(q)):q=>f(...a.map(h=>h(q)));
+   return pow===null?g:q=>Math.pow(g(q),pow);
+  }
+  throw Error(`Something is missing before “${o.k}”.`);
+ }
+ const f=sum();if(i<t.length)throw Error(`Unexpected “${t[i].v??t[i].k}”.`);
+ return(...q)=>f(q);
+}
+
+/* ---------- Plot types ---------- */
+const W3={x:['-3','3'],y:['-3','3'],z:['-3','3']},W2={x:['-3','3'],y:['-3','3']};
+const CFG={
+ 'explicit-spherical':{pre:'ρ =',vars:['θ','φ'],lim:{θ:['0','2π'],φ:['0','π']},limName:'Angle ranges',ex:[['Ripple','2 + 0.55 sin(3θ) sin(φ)'],['Sphere','2'],['Lobed','1.5 + 0.7 cos(2φ)'],['Petals','1 + 0.35 cos(5θ) sin(φ)']],note:'θ is the angle around the z-axis and φ is the angle down from +z, both in radians.<br>x = ρ sin φ cos θ, y = ρ sin φ sin θ, z = ρ cos φ'},
+ 'explicit-cartesian':{pre:'z =',vars:['x','y'],lim:W2,eq:false,ex:[['Ripple','sin(sqrt(x^2 + y^2))',{x:['-9','9'],y:['-9','9']}],['Saddle','x^2 - y^2'],['Bowl','x^2 + y^2'],['Hills','sin(x) cos(y)',{x:['-6','6'],y:['-6','6']}],['Bell','e^(-x^2 - y^2)']],note:'Heights are stretched to fit. Turn on equal scale to see true proportions.'},
+ 'implicit-cartesian':{pre:'',eqn:1,vars:['x','y','z'],lim:W3,ex:[['Sphere','x^2 + y^2 + z^2 = 4'],['Torus','(sqrt(x^2 + y^2) - 2)^2 + z^2 = 0.5'],['Hyperboloid','x^2 + y^2 - z^2 = 1'],['Gyroid','sin(x) cos(y) + sin(y) cos(z) + sin(z) cos(x) = 0',{x:['-π','π'],y:['-π','π'],z:['-π','π']}]],note:'Type an equation such as x^2 + y^2 + z^2 = 4. Without an = sign, the expression is set equal to 0.'},
+ 'implicit-spherical':{pre:'',eqn:1,vars:['ρ','θ','φ'],lim:W3,ex:[['Pumpkin','ρ = 2 + sin(φ)'],['Cone','φ = π/4'],['Bumps','ρ = 2 + 0.3 sin(5θ) sin(φ)^4']],note:'Here θ runs from −π to π and φ from 0 to π, in radians. Without an = sign, the expression is set equal to 0.'},
+ slope:{pre:'dy/dx =',vars:['x','y'],lim:W2,eq:true,ini:{x:'0',y:'1'},dens:1,ex:[['x − y','x - y'],['Logistic','y (1 - y/2)'],['Bell curves','-x y'],['Circles','-x/y'],['Waves','sin(x) cos(y)']],note:'The marks show the slope at each point. The orange curve is the solution through your starting point.'},
+ implicit2d:{pre:'',eqn:1,vars:['x','y'],lim:W2,eq:true,ex:[['Circle','x^2 + y^2 = 4'],['Heart','(x^2 + y^2 - 1)^3 = x^2 y^3',{x:['-2','2'],y:['-2','2']}],['Hyperbola','x^2 - y^2 = 1'],['Folium','x^3 + y^3 = 3x y'],['Elliptic','y^2 = x^3 - 2x + 1']],note:'Type an equation such as x^2 + y^2 = 4. Without an = sign, the expression is set equal to 0.'},
+ polar:{pre:'r =',vars:['θ'],lim:{θ:['0','2π']},limName:'Angle range',ex:[['Rose','2 cos(3θ)'],['Cardioid','1 + cos(θ)'],['Limaçon','1 + 2 sin(θ)'],['Spiral','θ/4',{θ:['0','8π']}],['Eight petals','2 sin(4θ)']],note:'θ is in radians.<br>x = r cos θ, y = r sin θ'},
+ phase:{pre:'y″ =',vars:['x','y','v'],lim:{x:['0','12'],y:['-3','3'],v:['-3','3']},eq:false,ini:{x:'0',y:'2',v:'0'},dens:1,ex:[['Damped spring','-y - 0.2v'],['Spring','-y'],['Pendulum','-sin(y)'],['Van der Pol','(1 - y^2) v - y'],['Driven','-y + 0.5 cos(2x)']],note:'v stands for y′. The equation becomes x′ = 1, y′ = v, v′ = f(x, y, v). The arrows show direction and the orange curve is the solution from your starting values.'}
+};
+const TABS=[['surface','Surface','<path d="M2 15c4-9 7-9 10-3s7 5 10-3M2 20c4-7 7-7 10-3s7 4 10-3M2 15v5M22 9v5M12 12v5"/>'],['slope','Slope','<path d="M3 7l4-3M10 5.500h5M18 4l3 3M3 14l4-4M10.500 14l4-4M18 12h4M4 21l2-5M10.500 20l4-4M18 20l4-3"/>'],['implicit2d','Implicit','<ellipse cx="12" cy="12" rx="9" ry="5.500" transform="rotate(-35 12 12)"/><path d="M3 12h18M12 3v18" stroke-width="1"/>'],['polar','Polar','<path d="M12 12c3-7 9-6 9-1s-6 4-9 1c4 6 0 10-3 9s-1-6 3-9C5 11 3 6 6 4s6 3 6 8z"/>'],['phase','Phase','<path d="M12 12c0-2 3-2 3 .500 0 4-7 4-7-.800C8 6 18 6 18 12.500 18 20 5 20 4 11"/><path d="M1.500 13L4 10l3 2.300"/>']];
+let S={kind:'surface',form:'explicit',sys:'spherical',m:{}};
+try{const o=JSON.parse(localStorage.getItem('mssm-grapher'));if(o&&o.m&&TABS.some(t=>t[0]===o.kind)&&CFG[o.form+'-'+o.sys])S=o}catch{}
+const save=()=>{try{localStorage.setItem('mssm-grapher',JSON.stringify(S))}catch{}};
+const copy=o=>JSON.parse(JSON.stringify(o));
+const key=()=>S.kind==='surface'?S.form+'-'+S.sys:S.kind;
+function cur(){const k=key(),g=CFG[k];if(!S.m[k]){const e=g.ex[0];S.m[k]={e:e[1],lim:{...copy(g.lim),...copy(e[2]||{})},ini:copy(g.ini||{}),q:1,eq:g.eq??true};S.m[k].home=copy(S.m[k].lim)}return S.m[k]}
+const num=s=>{const v=compile(String(s))();if(!Number.isFinite(v))throw Error('Use a finite number.');return v};
+const lims=m=>Object.entries(m.lim).map(([n,[a,b]])=>{let r;try{r=[num(a),num(b)]}catch{throw Error(`Check the ${n} range.`)}if(!(r[1]>r[0]))throw Error(`The ${n} range must go from smaller to larger.`);return r});
+const short=v=>{const a=Math.abs(v);return(a!==0&&(a<.001||a>=1e5)?v.toExponential(1):String(+v.toPrecision(4))).replace('-','−')};
+
+/* ---------- Theme colours ---------- */
+let C={};const probe=document.createElement('i');probe.hidden=true;document.body.append(probe);
+function theme(){for(const n of['paper','ink','soft','minor','major','axis','curve','path']){probe.style.color=`var(--${n})`;C[n]=getComputedStyle(probe).color}}
+
+/* ---------- Geometry ---------- */
+let model=null,cam={yaw:-.62,el:.46,zoom:1},W=1,H=1,inset=[56,0],view=null;
+const is2D=()=>['slope','implicit2d','polar'].includes(S.kind);
+function gridMesh(nu,nv,at,uvOf){
+ const P=new Float32Array((nu+1)*(nv+1)*3),U=new Float32Array((nu+1)*(nv+1)*2),I=[];
+ for(let j=0,k=0;j<=nv;j++)for(let i=0;i<=nu;i++,k++){P.set(at(i/nu,j/nv),k*3);U.set(uvOf(i/nu,j/nv),k*2)}
+ const ok=k=>Number.isFinite(P[k*3])&&Number.isFinite(P[k*3+1])&&Number.isFinite(P[k*3+2]);
+ for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){const a=j*(nu+1)+i,b=a+1,d=a+nu+1,e=d+1;if(ok(a)&&ok(b)&&ok(e))I.push(a,b,e);if(ok(a)&&ok(e)&&ok(d))I.push(a,e,d)}
+ const N=new Float32Array(P.length);
+ for(let q=0;q<I.length;q+=3){const[a,b,d]=[I[q]*3,I[q+1]*3,I[q+2]*3],x1=P[b]-P[a],y1=P[b+1]-P[a+1],z1=P[b+2]-P[a+2],x2=P[d]-P[a],y2=P[d+1]-P[a+1],z2=P[d+2]-P[a+2],n=[y1*z2-z1*y2,z1*x2-x1*z2,x1*y2-y1*x2];for(const v of[a,b,d])for(let m=0;m<3;m++)N[v+m]+=n[m]}
+ return{P,N,U,I};
+}
+function implicitMesh(F,b,n){
+ const m=n+1,at=(i,j,k)=>[b[0][0]+(b[0][1]-b[0][0])*i/n,b[1][0]+(b[1][1]-b[1][0])*j/n,b[2][0]+(b[2][1]-b[2][0])*k/n],V=new Float64Array(m**3),id=(i,j,k)=>i+m*(j+m*k);
+ for(let k=0;k<m;k++)for(let j=0;j<m;j++)for(let i=0;i<m;i++)V[id(i,j,k)]=F(...at(i,j,k));
+ const pos=q=>at(q%m,Math.floor(q/m)%m,Math.floor(q/m/m)),P=[],N=[],U=[],I=[],seen=new Map(),h=b.map(r=>(r[1]-r[0])*1e-4),step=nice((b[2][1]-b[2][0])/12);
+ const edge=(a,d)=>{
+  if(a>d)[a,d]=[d,a];const kk=a*V.length+d;if(seen.has(kk))return seen.get(kk);
+  const t=V[a]/(V[a]-V[d]),p=pos(a),q=pos(d),r=p.map((v,x)=>v+t*(q[x]-v)),f=Math.abs(F(...r));let ix=-1;
+  if(f<=Math.max(Math.abs(V[a]),Math.abs(V[d]))*1.01){ix=P.length/3;P.push(...r);U.push(r[2]/step,r[2]/step);
+   for(let x=0;x<3;x++){const lo=r.slice(),hi=r.slice();lo[x]-=h[x];hi[x]+=h[x];const g=(F(...hi)-F(...lo))/(2*h[x]);N.push(Number.isFinite(g)?g:0)}}
+  seen.set(kk,ix);return ix};
+ const T=[[0,5,1,6],[0,1,2,6],[0,2,3,6],[0,3,7,6],[0,7,4,6],[0,4,5,6]];
+ const tri=(...q)=>{if(q.every(v=>v>=0))I.push(...q)};
+ for(let k=0;k<n;k++)for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+  const o=id(i,j,k),K=[o,o+1,o+1+m,o+m,o+m*m,o+1+m*m,o+1+m+m*m,o+m+m*m];let neg=0,bad=false;for(const q of K){if(V[q]<=0)neg++;else if(!Number.isFinite(V[q]))bad=true}
+  if(bad||!neg||neg===8)continue;
+  for(const e of T){const a=[],z=[];for(const q of e)(V[K[q]]<=0?a:z).push(K[q]);
+   if(!a.length||!z.length)continue;
+   if(a.length===1)tri(...z.map(q=>edge(a[0],q)));else if(z.length===1)tri(...a.map(q=>edge(z[0],q)));
+   else{const p=edge(a[0],z[0]),q=edge(a[0],z[1]),r=edge(a[1],z[0]),s=edge(a[1],z[1]);tri(p,q,r);tri(q,s,r)}}
+ }
+ return{P:new Float32Array(P),N:new Float32Array(N),U:new Float32Array(U),I};
+}
+const nice=x=>{const p=10**Math.floor(Math.log10(x)),f=x/p;return(f<1.5?1:f<3.5?2:f<7.5?5:10)*p};
+const ticks=(a,b,n)=>{const s=nice((b-a)/n),o=[];for(let k=Math.ceil(a/s-1e-9);k*s<=b+s*1e-9;k++)o.push(+(k*s).toPrecision(12));return o};
+function rk(f,x,y,h){const a=f(x,y),b=f(x+h/2,y.map((v,i)=>v+h*a[i]/2)),d=f(x+h/2,y.map((v,i)=>v+h*b[i]/2)),e=f(x+h,y.map((v,i)=>v+h*d[i]));return y.map((v,i)=>v+h*(a[i]+2*b[i]+2*d[i]+e[i])/6)}
+// Runge-Kutta with step halving. It stops where the slope blows up instead of jumping across.
+function solve(f,x0,y0,a,b,step,inside,tol){
+ const go=s=>{const out=[[x0,...y0]],end=s>0?b:a,big=Math.max(step,Math.abs(end-x0)/8000),tiny=big/65536;let x=x0,y=y0,h=big;
+  for(let n=0;n<40000&&s*(end-x)>1e-12*(1+Math.abs(end));n++){
+   h=Math.min(h,s*(end-x));const full=rk(f,x,y,s*h),m=rk(f,x,y,s*h/2),two=rk(f,x+s*h/2,m,s*h/2),err=Math.max(...two.map((v,i)=>Math.abs(v-full[i])/tol[i]));
+   if(!(err<1)){h/=2;if(h<tiny)break;continue}
+   x+=s*h;y=two;if(!inside(y))break;out.push([x,...y]);if(err<.05)h=Math.min(big,h*2)}
+  return out};
+ return go(-1).reverse().concat(go(1).slice(1));
+}
+
+/* ---------- Build the model from the inputs ---------- */
+function build(){
+ const k=key(),g=CFG[k],m=cur(),f=compile(m.e,g.vars,!!g.eqn),b=lims(m),q=m.q;
+ const init=()=>Object.entries(m.ini).map(([n,v])=>{try{return num(v)}catch{throw Error(`Check the starting value of ${n}.`)}});
+ if(k==='slope')return{f,win:b,ini:init()};
+ if(k==='implicit2d')return{f,win:b};
+ if(k==='polar'){
+  const n=[600,1500,4000][q],[a,z]=b[0],pts=[];for(let i=0;i<=n;i++){const t=a+(z-a)*i/n,r=f(t);pts.push(Number.isFinite(r)?[r*Math.cos(t),r*Math.sin(t),Math.abs(r)]:null)}
+  const rs=pts.filter(Boolean).map(p=>p[2]).sort((x,y)=>x-y);if(!rs.length)throw Error('No real values of r in this range.');
+  const max=rs.at(-1),mid=rs[rs.length>>1],R=(max>1e3&&max>20*mid?4*mid:max)||1;
+  return{f,pts,win:m.win||[[-R*1.08,R*1.08],[-R*1.08,R*1.08]],cut:R*50};
+ }
+ if(k==='phase'){
+  const ini=init();if(ini.some((v,i)=>v<b[i][0]||v>b[i][1]))throw Error('Starting values must be inside the x, y and v ranges.');
+  const n=[5,7,9][q],u=unit(b,m.eq),A=[];
+  for(let i=0;i<n;i++)for(let j=0;j<n;j++)for(let l=0;l<n;l++){const p=b.map(([a,z],d)=>a+(z-a)*([i,j,l][d]+.5)/n),a=f(...p);if(!Number.isFinite(a))continue;const d=[1,p[2],a],L=Math.hypot(...d.map((v,x)=>v*u[x])),h=.62/n;A.push([p.map((v,x)=>v-d[x]/L*h),p.map((v,x)=>v+d[x]/L*h)])}
+  if(!A.length)throw Error('No real values in this window.');
+  const path=solve((x,y)=>[y[1],f(x,y[0],y[1])],ini[0],[ini[1],ini[2]],b[0][0],b[0][1],(b[0][1]-b[0][0])/1200,y=>y[0]>=b[1][0]&&y[0]<=b[1][1]&&y[1]>=b[2][0]&&y[1]<=b[2][1],[1,2].map(d=>(b[d][1]-b[d][0])*1e-5));
+  return{b,u,arrows:A,path,start:ini,names:['x','y','v']};
+ }
+ let mesh,box;
+ if(k==='explicit-spherical'){
+  const n=[60,110,180][q],[t,p]=b;mesh=gridMesh(n,n>>1,(i,j)=>{const T=t[0]+(t[1]-t[0])*i,F=p[0]+(p[1]-p[0])*j,r=f(T,F);return[r*Math.sin(F)*Math.cos(T),r*Math.sin(F)*Math.sin(T),r*Math.cos(F)]},(i,j)=>[i*24,j*12]);
+ }else if(k==='explicit-cartesian'){
+  const n=[50,100,170][q],[X,Y]=b,sx=nice((X[1]-X[0])/12),sy=nice((Y[1]-Y[0])/12);mesh=gridMesh(n,n,(i,j)=>{const x=X[0]+(X[1]-X[0])*i,y=Y[0]+(Y[1]-Y[0])*j;return[x,y,f(x,y)]},(i,j)=>[(X[0]+(X[1]-X[0])*i)/sx,(Y[0]+(Y[1]-Y[0])*j)/sy]);
+ }else{
+  const F=S.sys==='cartesian'?f:(x,y,z)=>{const r=Math.hypot(x,y,z);return f(r,Math.atan2(y,x),r?Math.acos(Math.max(-1,Math.min(1,z/r))):0)};
+  mesh=implicitMesh(F,b,[24,38,56][q]);box=b;
+ }
+ if(!mesh.I.length)throw Error(g.eqn?'No points satisfy this equation in the window.':'No real values in this range.');
+ let zr=[Infinity,-Infinity];
+ const ext=[0,1,2].map(d=>{let a=Infinity,z=-Infinity;for(const i of mesh.I){const v=mesh.P[i*3+d];if(v<a)a=v;if(v>z)z=v}return[a,z]});
+ if(k==='explicit-cartesian'){
+  const zs=[];for(let i=2;i<mesh.P.length;i+=3)if(Number.isFinite(mesh.P[i]))zs.push(mesh.P[i]);zs.sort((x,y)=>x-y);
+  const a=zs[Math.floor(zs.length*.06)],z=zs[Math.floor(zs.length*.94)],s=z-a;let r=ext[2];if(r[1]-r[0]>100&&r[1]-r[0]>20*s&&s>0)r=[Math.max(r[0],a-s),Math.min(r[1],z+s)];
+  if(r[1]-r[0]<1e-9)r=[r[0]-1,r[1]+1];box=[b[0],b[1],r];
+ }
+ box=box||ext.map(([a,z])=>z-a<1e-9?[a-1,z+1]:[a,z]);zr=k==='explicit-cartesian'?box[2]:ext[2][1]-ext[2][0]<1e-9?[ext[2][0]-1,ext[2][1]+1]:ext[2];
+ return{b:box,u:unit(box,k!=='explicit-cartesian'||m.eq),mesh,zr,names:['x','y','z']};
+}
+// Per-axis scale that fits the box into a cube of half-width 1.
+function unit(b,equal){const s=b.map(([a,z])=>z-a),M=Math.max(...s);return equal?s.map(()=>2/M):[2/s[0],2/s[1],(S.kind==='phase'?2:1.3)/s[2]]}
+
+/* ---------- WebGL surface, with a plain-canvas fallback ---------- */
+let gl=null,prog,loc={},count=0,uploaded=null;
+function initGL(){
+ gl=solid.getContext('webgl2',{antialias:true,alpha:true,premultipliedAlpha:true});if(!gl)return;
+ const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(o));return o};
+ prog=gl.createProgram();
+ gl.attachShader(prog,sh(gl.VERTEX_SHADER,`#version 300 es
+layout(location=0) in vec3 p;layout(location=1) in vec3 n;layout(location=2) in vec2 g;
+uniform mat3 R;uniform vec3 mid,u;uniform vec4 s;uniform float D;out vec3 vn;out vec2 vg;out float vz;
+void main(){vec3 q=R*((p-mid)*u);float w=D-q.z,f=D+2.,k=D-2.;vn=R*(n/u);vg=g;vz=p.z;
+gl_Position=vec4(q.x*s.x+s.z*w,q.y*s.y+s.w*w,(f+k)/(f-k)*w-2.*f*k/(f-k),w);}`));
+ gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,`#version 300 es
+precision highp float;in vec3 vn;in vec2 vg;in float vz;uniform vec2 zr;out vec4 o;
+void main(){float e=(zr.y-zr.x)*1e-4;if(vz<zr.x-e||vz>zr.y+e)discard;
+float t=clamp((vz-zr.x)/(zr.y-zr.x),0.,1.);
+vec3 a=vec3(.17,.25,.82),b=vec3(.22,.64,.86),c=vec3(1.,.85,.35),d=vec3(.94,.32,.17);
+vec3 k=t<.38?mix(a,b,t/.38):t<.68?mix(b,c,(t-.38)/.3):mix(c,d,(t-.68)/.32);
+vec3 N=normalize(vn+vec3(0.,0.,1e-9));if(N.z<0.)N=-N;vec3 L=normalize(vec3(-.45,.65,.75));
+float df=max(dot(N,L),0.),sp=pow(max(dot(N,normalize(L+vec3(0.,0.,1.))),0.),40.);
+k=k*(.52+.56*df)+sp*.16;vec2 w=max(fwidth(vg),1e-5),q=abs(fract(vg-.5)-.5)/w;
+float line=(1.-smoothstep(.4,1.3,min(q.x,q.y)))*(1.-smoothstep(.2,.6,max(w.x,w.y)));
+o=vec4(mix(clamp(k,0.,1.),vec3(.05,.07,.25),line*.3),1.);}`));
+ gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));
+ for(const n of['R','mid','u','s','D','zr'])loc[n]=gl.getUniformLocation(prog,n);
+ loc.buf=[0,1,2,3].map(()=>gl.createBuffer());uploaded=null;
+}
+try{initGL()}catch(e){console.warn(e);gl=null}
+solid.addEventListener('webglcontextlost',e=>e.preventDefault());
+solid.addEventListener('webglcontextrestored',()=>{try{initGL()}catch{gl=null}paint()});
+const D=6;
+function rot(){const a=Math.cos(cam.yaw),b=Math.sin(cam.yaw),e=Math.cos(cam.el),f=Math.sin(cam.el);return[[a,-b,0],[b*f,a*f,e],[-b*e,-a*e,f]]}
+function drawGL(R,sc,cx,cy,mid){
+ const M=model.mesh;gl.viewport(0,0,solid.width,solid.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.useProgram(prog);
+ if(uploaded!==M){[M.P,M.N,M.U].forEach((d,i)=>{gl.bindBuffer(gl.ARRAY_BUFFER,loc.buf[i]);gl.bufferData(gl.ARRAY_BUFFER,d.map(v=>Number.isFinite(v)?Math.max(-1e9,Math.min(1e9,v)):0),gl.STATIC_DRAW);gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,i===2?2:3,gl.FLOAT,false,0,0)});gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,loc.buf[3]);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(M.I),gl.STATIC_DRAW);count=M.I.length;uploaded=M}
+ gl.uniformMatrix3fv(loc.R,false,[0,1,2].flatMap(j=>R.map(r=>r[j])));gl.uniform3fv(loc.mid,mid);gl.uniform3fv(loc.u,model.u);gl.uniform4f(loc.s,sc*D*2/W,sc*D*2/H,cx*2/W-1,1-cy*2/H);gl.uniform1f(loc.D,D);gl.uniform2fv(loc.zr,model.zr);
+ gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_INT,0);
+}
+function drawPlain(pr){
+ const{P,I}=model.mesh,[a,z]=model.zr,F=[];for(let i=0;i<I.length;i+=3){const v=[0,1,2].map(d=>P.subarray(I[i+d]*3,I[i+d]*3+3)),h=(v[0][2]+v[1][2]+v[2][2])/3;if(h<a||h>z)continue;const p=v.map(pr);F.push([p,p[0][2]+p[1][2]+p[2][2],(h-a)/(z-a)])}
+ F.sort((x,y)=>x[1]-y[1]);const st=[[43,64,209],[56,163,219],[255,217,90],[240,82,43]];
+ for(const[p,,t]of F){const i=Math.min(2,Math.floor(t*3)),r=t*3-i;c.fillStyle=c.strokeStyle=`rgb(${st[i].map((v,d)=>Math.round(v+(st[i+1][d]-v)*r))})`;c.lineWidth=.6;c.beginPath();for(const q of p)c.lineTo(q[0],q[1]);c.closePath();c.fill();c.stroke()}
+}
+
+/* ---------- Painting ---------- */
+let queued=false;const paint=()=>{if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;draw()})}};
+function text(s,x,y,col,font='13px -apple-system,system-ui,sans-serif',al='center'){c.font=font;c.textAlign=al;c.textBaseline='middle';c.lineJoin='round';c.lineWidth=4;c.strokeStyle=C.paper;c.strokeText(s,x,y);c.fillStyle=col;c.fillText(s,x,y)}
+const VAR='italic 19px "STIX Two Text",STIXGeneral,Georgia,serif';
+function draw(){
+ const r=Math.min(3,devicePixelRatio||1);
+ for(const e of[flat,solid]){const w=Math.round(W*r),h=Math.round(H*r);if(e.width!==w||e.height!==h){e.width=w;e.height=h}}
+ c.setTransform(r,0,0,r,0,0);c.clearRect(0,0,W,H);c.lineCap=c.lineJoin='round';
+ solid.hidden=!model||!model.mesh||!gl;
+ if(!model)return;
+ if(is2D())flatPlot();else solidPlot();
+}
+function fit(){
+ const[t,bt]=inset,w=W-32,h=H-t-bt-36,[X,Y]=model.win;let sx=w/(X[1]-X[0]),sy=h/(Y[1]-Y[0]);if(S.kind==='polar'||cur().eq)sx=sy=Math.min(sx,sy);
+ const cx=W/2,cy=t+h/2,mx=(X[0]+X[1])/2,my=(Y[0]+Y[1])/2;
+ view={sx,sy,cx,cy,mx,my,w,h,X:x=>cx+(x-mx)*sx,Y:y=>cy-(y-my)*sy,ix:p=>mx+(p-cx)/sx,iy:p=>my-(p-cy)/sy};
+}
+function moveView(dx,dy,z=1,px=view.cx,py=view.cy){
+ const v=view,ax=v.ix(px),ay=v.iy(py),sx=v.sx*z,sy=v.sy*z,mx=ax-(px+dx-v.cx)/sx,my=ay+(py+dy-v.cy)/sy,hw=v.w/2/sx,hh=v.h/2/sy;
+ if(hw<1e-7||hw>1e7||hh<1e-7||hh>1e7)return;
+ const m=cur(),win=[[mx-hw,mx+hw],[my-hh,my+hh]];model.win=win;fit();
+ if(S.kind==='polar')m.win=win;
+ else['x','y'].forEach((n,i)=>{const d=Math.max(0,3-Math.floor(Math.log10(win[i][1]-win[i][0])));m.lim[n]=win[i].map(q=>String(+q.toFixed(Math.min(d,12))));m.lim[n].forEach((q,j)=>{const e=$(`lim-${n}-${j}`);if(e&&e!==document.activeElement)e.value=q})});
+ later(save);paint();
+}
+function flatPlot(){
+ fit();const v=view,x0=v.ix(0),x1=v.ix(W),y0=v.iy(H),y1=v.iy(0),polar=S.kind==='polar';
+ const line=(a,b,d,e)=>{c.moveTo(a,b);c.lineTo(d,e)};
+ const tx=ticks(x0,x1,W/85),ty=polar||v.sx===v.sy?null:ticks(y0,y1,H/70),stepX=nice((x1-x0)/(W/85)),TY=ty||ticks(y0,y1,(y1-y0)/stepX),stepY=ty?nice((y1-y0)/(H/70)):stepX;
+ if(polar){
+  const ox=v.X(0),oy=v.Y(0),far=Math.max(...[[x0,y0],[x0,y1],[x1,y0],[x1,y1]].map(p=>Math.hypot(...p))),near=x0<0&&x1>0&&y0<0&&y1>0?0:Math.hypot(Math.max(x0,-x1,0),Math.max(y0,-y1,0)),n0=Math.max(1,Math.floor(near/stepX));
+  c.lineWidth=1;c.strokeStyle=C.major;c.beginPath();for(let k=n0;k*stepX<=far;k++){const R=k*stepX*v.sx;c.moveTo(ox+R,oy);c.arc(ox,oy,R,0,7)}for(let a=0;a<12;a++){const t=a*Math.PI/6,R=far*v.sx;line(ox,oy,ox+R*Math.cos(t),oy-R*Math.sin(t))}c.stroke();
+ }else{
+  c.lineWidth=1;c.strokeStyle=C.minor;c.beginPath();for(let q=Math.ceil(x0/stepX*5);q*stepX/5<=x1;q++)line(v.X(q*stepX/5),0,v.X(q*stepX/5),H);for(let q=Math.ceil(y0/stepY*5);q*stepY/5<=y1;q++)line(0,v.Y(q*stepY/5),W,v.Y(q*stepY/5));c.stroke();
+  c.strokeStyle=C.major;c.beginPath();for(const q of tx)line(v.X(q),0,v.X(q),H);for(const q of TY)line(0,v.Y(q),W,v.Y(q));c.stroke();
+ }
+ c.strokeStyle=C.axis;c.lineWidth=1.5;c.beginPath();line(v.X(0),0,v.X(0),H);line(0,v.Y(0),W,v.Y(0));c.stroke();
+ if(S.kind==='slope')slopeField(x0,x1,y0,y1);
+ else if(S.kind==='implicit2d')contour(x0,x1,y0,y1);
+ else{
+  c.strokeStyle=C.curve;c.lineWidth=3;c.beginPath();let on=false,last;for(const p of model.pts){if(!p||p[2]>model.cut||(on&&Math.hypot(p[0]-last[0],p[1]-last[1])>model.cut/40)){on=false;if(!p||p[2]>model.cut)continue}const a=v.X(p[0]),b=v.Y(p[1]);on?c.lineTo(a,b):c.moveTo(a,b);on=true;last=p}c.stroke();
+ }
+ const ly=Math.max(inset[0]+14,Math.min(H-44,v.Y(0)+15)),lx=Math.max(8,Math.min(W-34,v.X(0)+8));
+ for(const q of tx)if(Math.abs(q)>stepX*1e-6&&v.X(q)>14&&v.X(q)<W-24)text(short(q),v.X(q),ly,C.soft);
+ for(const q of TY)if(Math.abs(q)>stepY*1e-6&&v.Y(q)>inset[0]+10&&v.Y(q)<H-50)text(short(q),lx,v.Y(q),C.soft,undefined,'left');
+ if(!polar){text('x',W-13,Math.max(inset[0]+14,Math.min(H-44,v.Y(0)-14)),C.ink,VAR);text('y',Math.max(14,Math.min(W-16,v.X(0)-14)),inset[0]+12,C.ink,VAR)}
+}
+function slopeField(x0,x1,y0,y1){
+ const v=view,gap=[50,35,25][cur().q],dx=gap/v.sx,dy=gap/v.sy,L=gap*.33;
+ c.strokeStyle=C.curve;c.lineWidth=2;c.beginPath();
+ for(let j=Math.floor(y0/dy);j*dy<=y1;j++)for(let i=Math.floor(x0/dx);i*dx<=x1;i++){const x=(i+.5)*dx,y=(j+.5)*dy,s=model.f(x,y);if(Number.isNaN(s))continue;let a=v.sx,b=-s*v.sy;if(!Number.isFinite(s)){a=0;b=1}const n=Math.hypot(a,b),X=v.X(x),Y=v.Y(y);a*=L/n;b*=L/n;c.moveTo(X-a,Y-b);c.lineTo(X+a,Y+b)}c.stroke();
+ const[a,b]=model.ini,h=y1-y0,p=solve((x,y)=>[model.f(x,y[0])],a,[b],Math.min(x0,a),Math.max(x1,a),(x1-x0)/1000,y=>y[0]>Math.min(y0,b)-2*h&&y[0]<Math.max(y1,b)+2*h,[h*1e-5]);
+ c.strokeStyle=C.path;c.lineWidth=3.5;c.beginPath();p.forEach((q,i)=>i?c.lineTo(v.X(q[0]),v.Y(q[1])):c.moveTo(v.X(q[0]),v.Y(q[1])));c.stroke();
+ dot(v.X(a),v.Y(b));
+}
+function dot(x,y){c.beginPath();c.arc(x,y,7.5,0,7);c.fillStyle=C.path;c.fill();c.lineWidth=3;c.strokeStyle=C.paper;c.stroke()}
+function contour(x0,x1,y0,y1){
+ const v=view,px=[9,5,3][cur().q],nx=Math.ceil(W/px),ny=Math.ceil(H/px),f=model.f,X=i=>x0+(x1-x0)*i/nx,Y=j=>y0+(y1-y0)*j/ny,R=[];
+ for(let j=0;j<=ny;j++){const row=new Float64Array(nx+1);for(let i=0;i<=nx;i++)row[i]=f(X(i),Y(j));R.push(row)}
+ c.strokeStyle=C.curve;c.lineWidth=3;c.beginPath();
+ for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
+  const q=[R[j][i],R[j][i+1],R[j+1][i+1],R[j+1][i]];if(!q.every(Number.isFinite))continue;
+  const n=q.map(t=>t<0);if(n[0]===n[1]&&n[1]===n[2]&&n[2]===n[3])continue;
+  const p=[[X(i),Y(j)],[X(i+1),Y(j)],[X(i+1),Y(j+1)],[X(i),Y(j+1)]],E=[null,null,null,null];
+  for(let e=0;e<4;e++){const g=(e+1)%4;if(n[e]===n[g])continue;let a=0,z=1,t=.5,r;for(let s=0;s<7;s++){t=(a+z)/2;r=[p[e][0]+t*(p[g][0]-p[e][0]),p[e][1]+t*(p[g][1]-p[e][1])];if((f(...r)<0)===n[e])a=t;else z=t}if(Math.abs(f(...r))<=Math.max(Math.abs(q[e]),Math.abs(q[g]))*1.01)E[e]=r}
+  const cr=n.filter((t,e)=>t!==n[(e+1)%4]).length;let pairs;
+  if(cr===4)pairs=(f((p[0][0]+p[1][0])/2,(p[0][1]+p[2][1])/2)<0)===n[0]?[[0,1],[2,3]]:[[3,0],[1,2]];
+  else{const s=[0,1,2,3].filter(e=>n[e]!==n[(e+1)%4]);pairs=[s]}
+  for(const[a,b]of pairs)if(E[a]&&E[b]){c.moveTo(v.X(E[a][0]),v.Y(E[a][1]));c.lineTo(v.X(E[b][0]),v.Y(E[b][1]))}
+ }c.stroke();
+}
+function solidPlot(){
+ const{b,u,names}=model,R=rot(),mid=b.map(([a,z])=>(a+z)/2),h=H-inset[0]-inset[1],sc=Math.min(W/3.6,h/3.4)*cam.zoom,cx=W/2,cy=inset[0]+h/2-6;
+ const pr=p=>{const q=[0,1,2].map(d=>(p[d]-mid[d])*u[d]),r=R.map(m=>m[0]*q[0]+m[1]*q[1]+m[2]*q[2]),k=sc*D/(D-r[2]);return[cx+r[0]*k,cy-r[1]*k,r[2]]};
+ const T=R[2],back=T.map((t,d)=>b[d][t>0?0:1]),front=T.map((t,d)=>b[d][t>0?1:0]),tk=b.map(([a,z],d)=>ticks(a,z,W<500||d===2?4:6)),seg=(p,q)=>{p=pr(p);q=pr(q);c.moveTo(p[0],p[1]);c.lineTo(q[0],q[1])};
+ c.lineWidth=1;c.strokeStyle=C.major;c.beginPath();
+ for(let d=0;d<3;d++){const[e,f]=[(d+1)%3,(d+2)%3];for(const[g,o]of[[e,f],[f,e]])for(const t of[...tk[g],...b[g]]){const p=[],q=[];p[d]=q[d]=back[d];p[g]=q[g]=t;[p[o],q[o]]=b[o];seg(p,q)}}c.stroke();
+ const O=pr(mid),lab=(axis,at)=>{
+  const A=pr(at(b[axis][0])),Z=pr(at(b[axis][1])),len=Math.hypot(Z[0]-A[0],Z[1]-A[1]);if(len<44)return;
+  let nx=-(Z[1]-A[1])/len,ny=(Z[0]-A[0])/len;const mx=(A[0]+Z[0])/2,my=(A[1]+Z[1])/2;if(nx*(mx-O[0])+ny*(my-O[1])<0){nx=-nx;ny=-ny}
+  c.strokeStyle=C.axis;c.lineWidth=1.5;c.beginPath();c.moveTo(A[0],A[1]);c.lineTo(Z[0],Z[1]);c.stroke();
+  let last=null;for(const t of tk[axis]){const p=pr(at(t));if(last&&Math.hypot(p[0]-last[0],p[1]-last[1])<24)continue;last=p;text(short(t),p[0]+nx*16,p[1]+ny*13,C.soft)}
+  text(names[axis],Math.max(12,Math.min(W-12,mx+nx*36)),my+ny*31,C.ink,VAR)};
+ const labels=()=>{const zs=front[2]===b[2][1]?b[2][0]:b[2][1];lab(0,t=>[t,front[1],zs]);lab(1,t=>[front[0],t,zs]);
+  const e=[[0,0],[0,1],[1,0],[1,1]].map(([i,j])=>[b[0][i],b[1][j]]).sort((p,q)=>pr([...p,mid[2]])[0]-pr([...q,mid[2]])[0])[0];lab(2,t=>[...e,t])};
+ labels();
+ if(model.mesh){if(gl)drawGL(R,sc,cx,cy,mid);else drawPlain(pr);return}
+ const A=model.arrows.map(([p,q])=>[pr(p),pr(q)]).sort((p,q)=>p[0][2]-q[0][2]);c.strokeStyle=c.fillStyle=C.curve;c.lineWidth=1.6;
+ for(const[p,q]of A){c.globalAlpha=Math.max(.16,Math.min(.8,.46+p[2]*.24));const x=q[0]-p[0],y=q[1]-p[1],n=Math.hypot(x,y);c.beginPath();c.moveTo(p[0],p[1]);c.lineTo(q[0],q[1]);c.stroke();if(n>3){const a=x/n*5.5,d=y/n*5.5;c.beginPath();c.moveTo(q[0]+a*.4,q[1]+d*.4);c.lineTo(q[0]-a-d*.6,q[1]-d+a*.6);c.lineTo(q[0]-a+d*.6,q[1]-d-a*.6);c.fill()}}
+ c.globalAlpha=1;for(const[w,col]of[[7,C.paper],[3.5,C.path]]){c.lineWidth=w;c.strokeStyle=col;c.beginPath();model.path.forEach((p,i)=>{p=pr(p);i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1])});c.stroke()}
+ const s=pr(model.start);dot(s[0],s[1]);
+}
+
+/* ---------- Plot ---------- */
+const TIP={surface:'',slope:'Tap to move the starting point',implicit2d:'Drag to move, pinch to zoom',polar:'Drag to move, pinch to zoom',phase:'Drag to rotate, pinch to zoom'};
+const mouse=matchMedia('(hover:hover) and (pointer:fine)');
+const tip=()=>{const t=TIP[S.kind];$('say').textContent=mouse.matches?t.replace('pinch','scroll').replace('Tap','Click'):t};
+function plot(){
+ try{model=build();$('err').textContent='';stage.style.opacity=1}
+ catch(e){$('err').textContent=e.message}
+ const z=model&&model.mesh&&S.kind==='surface';$('ramp').hidden=!z;if(z){$('lo').textContent=short(model.zr[0]);$('hi').textContent=short(model.zr[1])}
+ tip();save();paint();
+}
+const later=(f,ms=250)=>{clearTimeout(later[f.name]);later[f.name]=setTimeout(f,ms)};
+const live=()=>later(plot,180);
+
+/* ---------- Controls ---------- */
+const seg=(name,items,val)=>`<div class="seg" role="group">${items.map(([v,l])=>`<button data-seg="${name}" data-v="${v}" aria-pressed="${String(v)===String(val)}">${l}</button>`).join('')}</div>`;
+const field=(id,v,l)=>`<input type="text" class="math" id="${id}" value="${esc(v)}" aria-label="${l}" inputmode="${touch()?'none':'text'}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">`;
+const touch=()=>matchMedia('(pointer:coarse)').matches||(navigator.maxTouchPoints>0&&innerWidth<760);
+function ui(){
+ const g=CFG[key()],m=cur();
+ $('tabs').innerHTML=TABS.map(([k,n,p])=>`<button data-k="${k}" aria-pressed="${k===S.kind}"><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>${n}</button>`).join('');
+ $('pre').textContent=g.pre;$('pre').hidden=!g.pre;expr.value=m.e;expr.inputMode=touch()?'none':'text';
+ $('ex').innerHTML=g.ex.map(([n],i)=>`<button data-ex="${i}">${n}</button>`).join('');marks();
+ let h='';
+ if(S.kind==='surface')h+='<h2>Surface given by</h2>'+seg('form',[['explicit','Function'],['implicit','Equation']],S.form)+'<h2>Coordinates</h2>'+seg('sys',[['spherical','Spherical'],['cartesian','Cartesian']],S.sys);
+ if(g.ini)h+='<h2>Starting point</h2><div class="pair">'+Object.entries(m.ini).map(([n,v])=>`<label class="cell"><span class="math">${n}₀</span>${field('ini-'+n,v,'Starting '+n)}</label>`).join('')+'</div>';
+ h+=`<h2>${g.limName||'Window'}</h2>`+Object.entries(m.lim).map(([n,v])=>`<div class="range"><span class="math">${n}</span>${field(`lim-${n}-0`,v[0],n+' from')}<small>to</small>${field(`lim-${n}-1`,v[1],n+' to')}</div>`).join('');
+ h+=`<h2>${g.dens?'Marks':'Detail'}</h2>`+seg('q',g.dens?[[0,'Few'],[1,'Medium'],[2,'Many']]:[[0,'Fast'],[1,'Balanced'],[2,'Fine']],m.q);
+ if(g.eq!==undefined)h+=`<label class="sw">Equal scale on every axis<input type="checkbox" role="switch" id="eq" ${m.eq?'checked':''}></label>`;
+ $('opts').innerHTML=h+`<p>${g.note}</p><p>You can write 2x or 2*x, x^2, sqrt(x), |x| and π (or pi). ln is the natural log and log is base 10.</p>`;
+ keys();
+}
+function marks(){const g=CFG[key()],m=cur();[...$('ex').children].forEach((b,i)=>b.setAttribute('aria-pressed',g.ex[i][1]===m.e))}
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.kind=b.dataset.k;model=null;cam.zoom=1;ui();plot()};
+$('ex').onclick=e=>{const b=e.target.closest('button');if(!b)return;const g=CFG[key()],x=g.ex[b.dataset.ex],m=cur();m.e=x[1];m.lim={...copy(g.lim),...copy(x[2]||{})};m.home=copy(m.lim);if(g.ini)m.ini=copy(g.ini);delete m.win;ui();plot()};
+$('opts').addEventListener('click',e=>{const b=e.target.closest('[data-seg]');if(!b)return;const n=b.dataset.seg;if(n==='q')cur().q=+b.dataset.v;else{S[n]=b.dataset.v;model=null}const y=$('opts').scrollTop;ui();$('opts').scrollTop=y;$('opts').querySelector(`[data-seg="${n}"][aria-pressed=true]`)?.focus({preventScroll:true});plot()});
+$('opts').addEventListener('change',e=>{if(e.target.id==='eq'){cur().eq=e.target.checked;plot()}});
+$('opts').addEventListener('input',e=>{const t=e.target,p=t.id.split('-'),m=cur();if(p[0]==='lim'){m.lim[p[1]][p[2]]=t.value;m.home=copy(m.lim);delete m.win}else if(p[0]==='ini')m.ini[p[1]]=t.value;else return;let ok=true;try{num(t.value)}catch{ok=false}t.classList.toggle('bad',!ok);live()});
+expr.addEventListener('input',()=>{const m=cur();m.e=expr.value;delete m.win;marks();live()});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('input[type=text]')){plot();if(touch())e.target.blur()}});
+$('reset').onclick=()=>{cam={yaw:-.62,el:.46,zoom:1};const m=cur();delete m.win;if(m.home&&is2D()&&S.kind!=='polar'){m.lim=copy(m.home);ui()}plot()};
+
+/* Options sheet */
+const open=v=>{$('opts').hidden=!v;$('more').setAttribute('aria-expanded',v);$('more').textContent=v?'Close':'Options'};
+$('more').onclick=()=>{if(app.classList.contains('typing')){document.activeElement.blur();stopTyping()}else open($('opts').hidden)};
+{let y=null,moved=0;const g=$('grab');g.onpointerdown=e=>{y=e.clientY;moved=0;g.setPointerCapture(e.pointerId)};g.onpointermove=e=>{if(y!==null)moved=e.clientY-y};g.onpointerup=()=>{if(Math.abs(moved)>12)open(moved<0);y=null};g.onclick=()=>{if(Math.abs(moved)<=12)open($('opts').hidden);moved=0}}
+
+/* Math keypad for touch screens */
+const FNS=[['sin','sin()'],['cos','cos()'],['tan','tan()'],['√','sqrt()'],['x²','^2'],['ln','ln()'],['eˣ','e^()'],['|x|','abs()'],['asin','asin()'],['acos','acos()'],['atan','atan()'],['sinh','sinh()'],['cosh','cosh()'],['tanh','tanh()'],['log','log()'],['min','min()'],['max','max()'],['atan2','atan2()'],['floor','floor()'],['ceil','ceil()'],['round','round()'],['sign','sign()']];
+let target=null;
+function keys(){
+ const g=CFG[key()],f=!target||target===expr,v=[0,1,2].map(i=>f?g.vars[i]:'').map((n,i)=>n?[n,n,'v math']:f?[['x²','^2'],['√','sqrt()']][2-i]:['','','']);
+ const K=[...v,['7','7','n'],['8','8','n'],['9','9','n'],['÷','/'],['(','('],[')',')'],['^','^'],['4','4','n'],['5','5','n'],['6','6','n'],['×','*'],['π','π'],['e','e'],f&&g.eqn?['=','=']:[',',','],['1','1','n'],['2','2','n'],['3','3','n'],['−','-'],['abc','@abc'],['◀','@left'],['▶','@right'],['0','0','n'],['.','.','n'],['⌫','@del'],['+','+']];
+ const nm={'@abc':'Letter keyboard','@left':'Move left','@right':'Move right','@del':'Delete'},b=([l,t,k])=>`<button data-t="${t}" class="${k||''}" ${t?'':'disabled'} ${nm[t]?`aria-label="${nm[t]}"`:''}>${l}</button>`;
+ $('keys').innerHTML=K.map(b).join('');$('fn').innerHTML=FNS.map(b).join('');$('fn').hidden=!f;
+}
+$('pad').addEventListener('mousedown',e=>e.preventDefault());
+let rep=0;
+$('pad').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&target)press(b.dataset.t)});
+$('pad').addEventListener('pointerdown',e=>{if(e.target.dataset.t==='@del'){clearTimeout(rep);const go=()=>{press('@del');rep=setTimeout(go,80)};rep=setTimeout(go,450)}});
+for(const n of['pointerup','pointercancel','pointerleave'])$('pad').addEventListener(n,()=>clearTimeout(rep));
+function press(t){
+ const i=target;if(!i)return;let a=i.selectionStart,b=i.selectionEnd;const s=i.value;
+ if(t==='@abc'){i.blur();i.inputMode='text';i.focus();$('pad').hidden=true;return}
+ if(t==='@left'||t==='@right'){a=t==='@left'?Math.max(0,a-1):Math.min(s.length,b+1);i.setSelectionRange(a,a);reveal(i);return}
+ if(t==='@del'){
+  if(a===b){if(!a)return;const w=/[a-z]+\d*\($/.exec(s.slice(0,a));if(w&&FN[w[0].slice(0,-1)]!==undefined){a-=w[0].length;if(s[b]===')')b++}else{if(s[a-1]==='('&&s[b]===')')b++;a--}}
+  i.setRangeText('',a,b,'end');
+ }else{
+  if(t===')'&&a===b&&s[a]===')'){i.setSelectionRange(a+1,a+1);return}
+  const wrap=t.endsWith('()'),picked=s.slice(a,b);
+  if(t==='(')t='()';
+  if(t.endsWith('()')){i.setRangeText(t.slice(0,-1)+picked+')',a,b,'end');const p=a+t.length-1+picked.length+(wrap&&picked?1:0);i.setSelectionRange(p,p)}
+  else{if(/^[0-9]$/.test(t)&&/[a-zθφρπ]$/.test(s.slice(0,a))&&!/(log1|atan|log)$/.test(s.slice(0,a)))t='*'+t;i.setRangeText(t,a,b,'end')}
+ }
+ i.dispatchEvent(new Event('input',{bubbles:true}));reveal(i);
+}
+// Keep the caret visible in long formulas: inputs don't scroll by themselves when edited from script.
+const ruler=document.createElement('canvas').getContext('2d');
+function reveal(i){ruler.font=getComputedStyle(i).font;const x=ruler.measureText(i.value.slice(0,i.selectionStart)).width,w=i.clientWidth-26;if(x<i.scrollLeft+10)i.scrollLeft=Math.max(0,x-30);else if(x>i.scrollLeft+w)i.scrollLeft=x-w+14}
+function stopTyping(){target=null;app.classList.remove('typing','formula');$('pad').hidden=true;$('more').classList.remove('on');open(!$('opts').hidden);document.querySelectorAll('input[type=text]').forEach(i=>i.inputMode=touch()?'none':'text')}
+document.addEventListener('focusin',e=>{
+ if(!e.target.matches('input[type=text]')||!touch())return;
+ target=e.target;app.classList.add('typing');app.classList.toggle('formula',target===expr);$('more').textContent='Done';$('more').classList.add('on');$('pad').hidden=target.inputMode==='text';keys();
+ if(target!==expr)requestAnimationFrame(()=>e.target.scrollIntoView({block:'center'}));
+});
+document.addEventListener('focusout',()=>setTimeout(()=>{if(target&&!document.activeElement?.matches('input[type=text]'))stopTyping()},60));
+
+/* Drag, pinch, tap, wheel, arrow keys */
+const pts=new Map();let tap=null;
+const loc2=e=>{const r=stage.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+const zoomBy=(z,x,y)=>{if(!model)return;if(is2D()){if(view)moveView(0,0,z,x,y)}else{cam.zoom=Math.max(.4,Math.min(6,cam.zoom*z));paint()}};
+const turn=(dx,dy)=>{cam.yaw+=dx*.009;cam.el=Math.max(-Math.PI/2,Math.min(Math.PI/2,cam.el+dy*.009));paint()};
+stage.addEventListener('pointerdown',e=>{if(e.target.closest('button')||e.button)return;if(target)document.activeElement.blur();pts.set(e.pointerId,loc2(e));try{stage.setPointerCapture(e.pointerId)}catch{}tap=pts.size===1&&!target?{p:loc2(e),t:e.timeStamp}:null});
+stage.addEventListener('pointermove',e=>{
+ const p=loc2(e),o=pts.get(e.pointerId);
+ if(!o){if(mouse.matches)read(p);return}
+ if(tap){if(Math.hypot(p[0]-tap.p[0],p[1]-tap.p[1])<7)return;tap=null}
+ if(!model){pts.set(e.pointerId,p);return}
+ if(pts.size===1){const dx=p[0]-o[0],dy=p[1]-o[1];if(is2D()){if(view)moveView(dx,dy)}else turn(dx,dy);pts.set(e.pointerId,p)}
+ else if(pts.size===2){
+  const q=[...pts].find(([k])=>k!==e.pointerId)[1],z=Math.hypot(p[0]-q[0],p[1]-q[1])/(Math.hypot(o[0]-q[0],o[1]-q[1])||1),mx=(o[0]+q[0])/2,my=(o[1]+q[1])/2;
+  if(is2D()){if(view){moveView((p[0]-o[0])/2,(p[1]-o[1])/2,z,mx,my)}}else zoomBy(z);pts.set(e.pointerId,p)}
+});
+const lift=e=>{const t=tap;pts.delete(e.pointerId);tap=null;if(t&&e.type==='pointerup'&&e.timeStamp-t.t<500&&model&&is2D()&&view)poke(t.p)};
+stage.addEventListener('pointerup',lift);stage.addEventListener('pointercancel',lift);stage.addEventListener('pointerleave',()=>{if(mouse.matches)tip()});
+function read(p){
+ if(!is2D()||!view||!model)return;const x=view.ix(p[0]),y=view.iy(p[1]),d=n=>short(+n.toFixed(2));
+ let s=S.kind==='polar'?`r = ${d(Math.hypot(x,y))}, θ = ${d(Math.atan2(y,x))}`:`(${d(x)}, ${d(y)})`;if(S.kind==='slope'){const k=model.f(x,y);if(Number.isFinite(k))s+=` slope ${d(k)}`}$('say').innerHTML='<b>'+esc(s)+'</b>';
+}
+function poke(p){if(S.kind==='slope'){const m=cur();const r=(v,s)=>String(+v.toFixed(Math.max(0,Math.min(12,Math.ceil(Math.log10(s))))));m.ini={x:r(view.ix(p[0]),view.sx),y:r(view.iy(p[1]),view.sy)};for(const n in m.ini)if($('ini-'+n))$('ini-'+n).value=m.ini[n];plot()}read(p)}
+stage.addEventListener('wheel',e=>{e.preventDefault();const d=e.deltaY*(e.deltaMode?18:1);zoomBy(Math.exp(-Math.max(-60,Math.min(60,d))*(e.ctrlKey?.012:.003)),...loc2(e))},{passive:false});
+for(const n of['gesturestart','gesturechange'])document.addEventListener(n,e=>e.preventDefault(),{passive:false});
+stage.addEventListener('keydown',e=>{const a={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(a&&model){e.preventDefault();is2D()?view&&moveView(-a[0]*40,-a[1]*40):turn(a[0]*14,a[1]*14)}else if(e.key==='+'||e.key==='=')zoomBy(1.2);else if(e.key==='-')zoomBy(1/1.2)});
+
+/* Size and theme */
+const sizer=new ResizeObserver(()=>{W=stage.clientWidth;H=stage.clientHeight;inset=[$('top').offsetHeight+4,30];if(model&&view&&is2D())fit();paint()});sizer.observe(stage);
+const vv=window.visualViewport;if(vv&&window===window.top){const f=()=>{const kb=innerHeight-vv.height>90&&vv.scale===1;app.style.height=kb?vv.height+'px':'';app.style.top=kb?vv.offsetTop+'px':'';app.style.bottom=kb?'auto':''};vv.addEventListener('resize',f);vv.addEventListener('scroll',f)}
+const recolor=()=>{theme();paint()};matchMedia('(prefers-color-scheme:dark)').addEventListener('change',recolor);
+const themeWatch=new MutationObserver(recolor);themeWatch.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+theme();ui();plot();
+}
+</script>
+</body>
+</html>
