@@ -8,6 +8,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Grapher">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
 <style>
 :root{color-scheme:light;--paper:#fff;--ink:#14172b;--soft:#5b6076;--minor:#eef0f8;--major:#d3d8ec;--axis:#6b7191;--curve:#2039c9;--path:#e23d16;--dock:#2039c9;--key:#3a52dc;--key2:#1a30ae;--line:#5468e4}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--paper:#121318;--ink:#f1f2f8;--soft:#a5a9bd;--minor:#1b1d25;--major:#2c2f3c;--axis:#80859c;--curve:#93a4ff;--path:#ff8a68;--dock:#1b2870;--key:#2c3b91;--key2:#141e58;--line:#43529f}}
@@ -561,6 +564,7 @@ const recolor=()=>{theme();paint()};matchMedia('(prefers-color-scheme:dark)').ad
 const themeWatch=new MutationObserver(recolor);themeWatch.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 theme();ui();plot();
 }
+if('serviceWorker'in navigator&&window===window.top&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
 </html>
