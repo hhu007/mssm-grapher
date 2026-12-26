@@ -148,7 +148,8 @@ window.addEventListener('error',function(e){
 });
 </script>
 <script>
-{
+// Keep this a function, not a bare { } block: in iOS 15 Safari, functions declared in a block can't see its variables.
+(function(){
 const $=id=>document.getElementById(id),app=$('app'),stage=$('stage'),flat=$('flat'),solid=$('solid'),expr=$('expr'),c=flat.getContext('2d');
 const esc=s=>String(s).replace(/[&<>"']/g,m=>'&#'+m.charCodeAt(0)+';');
 
@@ -576,7 +577,7 @@ const vv=window.visualViewport;if(vv&&window===window.top){const f=()=>{const a=
 const recolor=()=>{theme();paint()};matchMedia('(prefers-color-scheme:dark)').addEventListener('change',recolor);
 const themeWatch=new MutationObserver(recolor);themeWatch.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 theme();ui();plot();
-}
+})();
 // Offline support, except on iOS before 16.4 (sw.js also removes itself there).
 if('serviceWorker'in navigator&&window===window.top&&location.protocol!=='file:'){
  const v=/OS (\d+)_(\d+)/.exec(navigator.userAgent),old=/iPhone|iPad|iPod/.test(navigator.userAgent)&&v&&+v[1]+v[2]/100<16.04;
