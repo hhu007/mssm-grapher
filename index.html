@@ -578,12 +578,8 @@ const recolor=()=>{theme();paint()};matchMedia('(prefers-color-scheme:dark)').ad
 const themeWatch=new MutationObserver(recolor);themeWatch.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 theme();ui();plot();
 })();
-// Offline support, except on iOS before 16.4 (sw.js also removes itself there).
-if('serviceWorker'in navigator&&window===window.top&&location.protocol!=='file:'){
- const v=/OS (\d+)_(\d+)/.exec(navigator.userAgent),old=/iPhone|iPad|iPod/.test(navigator.userAgent)&&v&&+v[1]+v[2]/100<16.04;
- if(old)navigator.serviceWorker.getRegistrations().then(a=>a.forEach(r=>{if(r.scope===new URL('./',location).href)r.unregister()})).catch(()=>{});
- else navigator.serviceWorker.register('sw.js').catch(()=>{});
-}
+// Offline support
+if('serviceWorker'in navigator&&window===window.top&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
 </html>

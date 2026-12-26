@@ -1,16 +1,10 @@
 // Keeps a copy of the grapher so it opens without a connection.
 // Online, the newest version is used; the saved copy is the fallback.
-const CACHE = 'mssm-grapher-v2';
+const CACHE = 'mssm-grapher-v3';
 const FILES = ['./', 'manifest.webmanifest', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png'];
 const HOME = new URL('./', self.location).href;
 
-// iOS before 16.4 gets no offline copy: this worker removes itself there.
-const UA = self.navigator.userAgent;
-const VER = /OS (\d+)_(\d+)/.exec(UA);
-const OLD = /iPhone|iPad|iPod/.test(UA) && VER && +VER[1] + VER[2] / 100 < 16.04;
-
 self.addEventListener('install', e => {
-  if (OLD) { self.skipWaiting(); return; }
   e.waitUntil(caches.open(CACHE)
     .then(c => c.addAll(FILES.map(f => new Request(f, {cache: 'reload'}))))
     .then(() => self.skipWaiting()));
@@ -18,12 +12,11 @@ self.addEventListener('install', e => {
 
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()
-    .then(ks => Promise.all(ks.filter(k => k.startsWith('mssm-grapher-') && (OLD || k !== CACHE)).map(k => caches.delete(k))))
-    .then(() => OLD ? self.registration.unregister() : self.clients.claim()));
+    .then(ks => Promise.all(ks.filter(k => k.startsWith('mssm-grapher-') && k !== CACHE).map(k => caches.delete(k))))
+    .then(() => self.clients.claim()));
 });
 
 self.addEventListener('fetch', e => {
-  if (OLD) return;
   const url = e.request.url.split(/[?#]/)[0];
   if (e.request.method !== 'GET' || !url.startsWith(HOME)) return;
   const key = url === HOME + 'index.html' ? HOME : url;
