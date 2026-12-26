@@ -31,7 +31,7 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 #top{position:absolute;inset:0 0 auto;padding:calc(8px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left));display:flex;align-items:center;justify-content:space-between;gap:12px;pointer-events:none}
 h1{font-size:17px;line-height:1.15;margin:0;font-weight:700;letter-spacing:-.01em}
 .by{font-size:13px;margin:0;color:var(--soft)}
-#top .brand,#cap span{background:color-mix(in srgb,var(--paper) 82%,transparent);border-radius:8px;box-shadow:0 0 0 4px color-mix(in srgb,var(--paper) 82%,transparent)}
+#top .brand,#cap span{background:var(--paper);background:color-mix(in srgb,var(--paper) 82%,transparent);border-radius:8px;box-shadow:0 0 0 4px color-mix(in srgb,var(--paper) 82%,transparent)}
 #reset{pointer-events:auto;min-height:44px;padding:0 16px;border-radius:22px;background:var(--ink);color:var(--paper);font-size:15px;font-weight:600}
 #cap{position:absolute;left:16px;right:16px;bottom:12px;font-size:13px;color:var(--soft);display:flex;justify-content:space-between;align-items:end;gap:12px;pointer-events:none}
 #cap b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
@@ -138,6 +138,16 @@ h1{font-size:17px;line-height:1.15;margin:0;font-weight:700;letter-spacing:-.01e
 </section>
 </main>
 <script>
+// Written in old-style JavaScript so it still runs if a browser can't read the main script.
+window.addEventListener('error',function(e){
+ if(!e.message||/ResizeObserver/.test(e.message)||document.getElementById('crash'))return;
+ var d=document.createElement('div');d.id='crash';d.setAttribute('role','alert');
+ d.style.cssText='position:fixed;left:12px;right:12px;top:90px;z-index:9;padding:14px;border-radius:12px;background:#ffe28a;color:#14172b;font:15px/1.4 -apple-system,sans-serif;word-break:break-word';
+ d.textContent='The grapher hit a problem on this device: '+e.message+' (line '+e.lineno+'). '+navigator.userAgent;
+ document.body.appendChild(d);
+});
+</script>
+<script>
 {
 const $=id=>document.getElementById(id),app=$('app'),stage=$('stage'),flat=$('flat'),solid=$('solid'),expr=$('expr'),c=flat.getContext('2d');
 const esc=s=>String(s).replace(/[&<>"']/g,m=>'&#'+m.charCodeAt(0)+';');
@@ -156,7 +166,7 @@ function compile(src,vars=[],equation=false){
  for(let i=0;i<s.length;){
   if(/\s/.test(s[i])){i++;continue}
   const n=/^(\d+\.?\d*|\.\d+)/.exec(s.slice(i));
-  if(n){if(t.length&&t.at(-1).k==='name')throw Error(`Use ^ for powers or * to multiply before ${n[0]}.`);t.push({k:'num',v:+n[0]});i+=n[0].length;continue}
+  if(n){if(t.length&&t[t.length-1].k==='name')throw Error(`Use ^ for powers or * to multiply before ${n[0]}.`);t.push({k:'num',v:+n[0]});i+=n[0].length;continue}
   const w=names.find(x=>s.startsWith(x,i));
   if(w){t.push({k:FN[w]!==undefined?'fn':'name',v:w});i+=w.length;continue}
   if('+-*/%^(),|'.includes(s[i])){t.push({k:s[i]});i++;continue}
@@ -273,7 +283,7 @@ function build(){
  if(k==='polar'){
   const n=[600,1500,4000][q],[a,z]=b[0],pts=[];for(let i=0;i<=n;i++){const t=a+(z-a)*i/n,r=f(t);pts.push(Number.isFinite(r)?[r*Math.cos(t),r*Math.sin(t),Math.abs(r)]:null)}
   const rs=pts.filter(Boolean).map(p=>p[2]).sort((x,y)=>x-y);if(!rs.length)throw Error('No real values of r in this range.');
-  const max=rs.at(-1),mid=rs[rs.length>>1],R=(max>1e3&&max>20*mid?4*mid:max)||1;
+  const max=rs[rs.length-1],mid=rs[rs.length>>1],R=(max>1e3&&max>20*mid?4*mid:max)||1;
   return{f,pts,win:m.win||[[-R*1.08,R*1.08],[-R*1.08,R*1.08]],cut:R*50};
  }
  if(k==='phase'){
@@ -308,8 +318,9 @@ function build(){
 function unit(b,equal){const s=b.map(([a,z])=>z-a),M=Math.max(...s);return equal?s.map(()=>2/M):[2/s[0],2/s[1],(S.kind==='phase'?2:1.3)/s[2]]}
 
 /* ---------- WebGL surface, with a plain-canvas fallback ---------- */
-let gl=null,prog,loc={},count=0,uploaded=null;
+let gl=null,prog,loc={},count=0,uploaded=null,checked=false;
 function initGL(){
+ checked=false;
  gl=solid.getContext('webgl2',{antialias:true,alpha:true,premultipliedAlpha:true});if(!gl)return;
  const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(o));return o};
  prog=gl.createProgram();
@@ -343,6 +354,8 @@ function drawGL(R,sc,cx,cy,mid){
  if(uploaded!==M){[M.P,M.N,M.U].forEach((d,i)=>{gl.bindBuffer(gl.ARRAY_BUFFER,loc.buf[i]);gl.bufferData(gl.ARRAY_BUFFER,d.map(v=>Number.isFinite(v)?Math.max(-1e9,Math.min(1e9,v)):0),gl.STATIC_DRAW);gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,i===2?2:3,gl.FLOAT,false,0,0)});gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,loc.buf[3]);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(M.I),gl.STATIC_DRAW);count=M.I.length;uploaded=M}
  gl.uniformMatrix3fv(loc.R,false,[0,1,2].flatMap(j=>R.map(r=>r[j])));gl.uniform3fv(loc.mid,mid);gl.uniform3fv(loc.u,model.u);gl.uniform4f(loc.s,sc*D*2/W,sc*D*2/H,cx*2/W-1,1-cy*2/H);gl.uniform1f(loc.D,D);gl.uniform2fv(loc.zr,model.zr);
  gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_INT,0);
+ if(!checked){checked=true;if(gl.getError())return false}
+ return !gl.isContextLost();
 }
 function drawPlain(pr){
  const{P,I}=model.mesh,[a,z]=model.zr,F=[];for(let i=0;i<I.length;i+=3){const v=[0,1,2].map(d=>P.subarray(I[i+d]*3,I[i+d]*3+3)),h=(v[0][2]+v[1][2]+v[2][2])/3;if(h<a||h>z)continue;const p=v.map(pr);F.push([p,p[0][2]+p[1][2]+p[2][2],(h-a)/(z-a)])}
@@ -436,7 +449,7 @@ function solidPlot(){
  const labels=()=>{const zs=front[2]===b[2][1]?b[2][0]:b[2][1];lab(0,t=>[t,front[1],zs]);lab(1,t=>[front[0],t,zs]);
   const e=[[0,0],[0,1],[1,0],[1,1]].map(([i,j])=>[b[0][i],b[1][j]]).sort((p,q)=>pr([...p,mid[2]])[0]-pr([...q,mid[2]])[0])[0];lab(2,t=>[...e,t])};
  labels();
- if(model.mesh){if(gl)drawGL(R,sc,cx,cy,mid);else drawPlain(pr);return}
+ if(model.mesh){if(gl){let ok=false;try{ok=drawGL(R,sc,cx,cy,mid)}catch(e){console.warn(e)}if(!ok){gl=null;solid.hidden=true}}if(!gl)drawPlain(pr);return}
  const A=model.arrows.map(([p,q])=>[pr(p),pr(q)]).sort((p,q)=>p[0][2]-q[0][2]);c.strokeStyle=c.fillStyle=C.curve;c.lineWidth=1.6;
  for(const[p,q]of A){c.globalAlpha=Math.max(.16,Math.min(.8,.46+p[2]*.24));const x=q[0]-p[0],y=q[1]-p[1],n=Math.hypot(x,y);c.beginPath();c.moveTo(p[0],p[1]);c.lineTo(q[0],q[1]);c.stroke();if(n>3){const a=x/n*5.5,d=y/n*5.5;c.beginPath();c.moveTo(q[0]+a*.4,q[1]+d*.4);c.lineTo(q[0]-a-d*.6,q[1]-d+a*.6);c.lineTo(q[0]-a+d*.6,q[1]-d-a*.6);c.fill()}}
  c.globalAlpha=1;for(const[w,col]of[[7,C.paper],[3.5,C.path]]){c.lineWidth=w;c.strokeStyle=col;c.beginPath();model.path.forEach((p,i)=>{p=pr(p);i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1])});c.stroke()}
@@ -559,12 +572,17 @@ stage.addEventListener('keydown',e=>{const a={ArrowLeft:[-1,0],ArrowRight:[1,0],
 
 /* Size and theme */
 const sizer=new ResizeObserver(()=>{W=stage.clientWidth;H=stage.clientHeight;inset=[$('top').offsetHeight+4,30];if(model&&view&&is2D())fit();paint()});sizer.observe(stage);
-const vv=window.visualViewport;if(vv&&window===window.top){const f=()=>{const kb=innerHeight-vv.height>90&&vv.scale===1;app.style.height=kb?vv.height+'px':'';app.style.top=kb?vv.offsetTop+'px':'';app.style.bottom=kb?'auto':''};vv.addEventListener('resize',f);vv.addEventListener('scroll',f)}
+const vv=window.visualViewport;if(vv&&window===window.top){const f=()=>{const a=document.activeElement,kb=!!a&&a.matches('input[type=text]')&&vv.height>150&&innerHeight-vv.height>90&&Math.abs(vv.scale-1)<.01;app.style.height=kb?vv.height+'px':'';app.style.top=kb?vv.offsetTop+'px':'';app.style.bottom=kb?'auto':''};vv.addEventListener('resize',f);vv.addEventListener('scroll',f)}
 const recolor=()=>{theme();paint()};matchMedia('(prefers-color-scheme:dark)').addEventListener('change',recolor);
 const themeWatch=new MutationObserver(recolor);themeWatch.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 theme();ui();plot();
 }
-if('serviceWorker'in navigator&&window===window.top&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+// Offline support, except on iOS before 16.4 (sw.js also removes itself there).
+if('serviceWorker'in navigator&&window===window.top&&location.protocol!=='file:'){
+ const v=/OS (\d+)_(\d+)/.exec(navigator.userAgent),old=/iPhone|iPad|iPod/.test(navigator.userAgent)&&v&&+v[1]+v[2]/100<16.04;
+ if(old)navigator.serviceWorker.getRegistrations().then(a=>a.forEach(r=>{if(r.scope===new URL('./',location).href)r.unregister()})).catch(()=>{});
+ else navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
 </script>
 </body>
 </html>
